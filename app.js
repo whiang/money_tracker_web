@@ -990,7 +990,8 @@ function download(filename, text, type) {
 function showDataInfo() {
   const d = ledger?.data;
   if (!d) return;
-  $('#data-info').textContent = `저장소 ${ledger.store.repo} · 거래 ${d.transactions.length}건 · 출처 ${d.accounts.length} · 항목 ${d.categories.length}`;
+  const version = document.querySelector('meta[name=app-version]')?.content || '개발용';
+  $('#data-info').textContent = `저장소 ${ledger.store.repo} · 거래 ${d.transactions.length}건 · 출처 ${d.accounts.length} · 항목 ${d.categories.length} · 버전 ${version}`;
 }
 
 $('#export-csv').addEventListener('click', () => {

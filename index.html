@@ -5,12 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="data:,">
+<meta name="app-version" content="1226-0002">
 <title>가계부</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-xklbx4tmJAiQoZZK/awusOfGLxvbMOipAC96ixdR9sM='; connect-src 'self' https://api.github.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-ryZPf+qLnkVxnxCIQ8ImdnytJuhMWBjihni9f6pifng='; connect-src 'self' https://api.github.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=1226-0002">
 <script type="importmap">
 { "imports": {
+  "./ledger.js": "./ledger.js?v=1226-0002",
+  "./store.js": "./store.js?v=1226-0002",
+  "./ocr.js": "./ocr.js?v=1226-0002",
   "onnxruntime-web": "./vendor/ort/ort.wasm.min.mjs",
   "ppu-paddle-ocr/web": "./vendor/ppu-paddle-ocr/web/index.js",
   "ppu-ocv/canvas-web": "./vendor/ppu-ocv/index.canvas-web.js"
@@ -264,6 +268,6 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script src="vendor/chart.umd.js"></script>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=1226-0002"></script>
 </body>
 </html>
