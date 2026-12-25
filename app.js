@@ -244,7 +244,7 @@ const txType = () => $('input[name=type]:checked', form).value;
 function fillTxSelects() {
   const type = txType();
   const cats = state.categories.filter(c => c.type === (type === '수입' ? '수입' : '지출'));
-  fillSelect($('#tx-category'), cats.map(c => [c.id, c.name]), '카테고리 선택');
+  fillSelect($('#tx-category'), cats.map(c => [c.id, c.name]), '항목 선택');
   const accounts = state.accounts.map(a => [a.id, `${a.name} (${a.kind})`]);
   fillSelect($('#tx-account'), accounts, '계좌 선택');
   fillSelect($('#tx-to-account'), accounts, '계좌 선택');
@@ -279,7 +279,7 @@ async function updateBudgetHint() {
   const b = s.budgets.find(x => x.category_id === categoryId);
   const monthName = `${Number(month.slice(5))}월`;
   if (!b) {
-    hint.textContent = `${monthName}에 이 카테고리 예산이 없습니다`;
+    hint.textContent = `${monthName}에 이 항목 예산이 없습니다`;
     hint.classList.remove('over');
     hint.hidden = false;
     return;
@@ -449,7 +449,7 @@ function renderImageRows() {
         </select>
         <input type="text" inputmode="numeric" data-f="amount" placeholder="금액" aria-label="금액"
           value="${r.amount ? r.amount.toLocaleString('ko-KR') : ''}">
-        <select data-f="category_id" aria-label="카테고리"><option value="">카테고리 없음</option>
+        <select data-f="category_id" aria-label="항목"><option value="">항목 없음</option>
           ${cats.map(c => `<option value="${c.id}"${c.id === r.category_id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}
         </select>
       </div>
@@ -518,7 +518,7 @@ $('#img-save').addEventListener('click', async () => {
 
 function fillFilterSelects() {
   fillSelect($('#list-account'), state.accounts.map(a => [a.id, a.name]), '전체 계좌');
-  fillSelect($('#list-category'), state.categories.map(c => [c.id, `${c.name} (${c.type})`]), '전체 카테고리');
+  fillSelect($('#list-category'), state.categories.map(c => [c.id, `${c.name} (${c.type})`]), '전체 항목');
 }
 $('#list-account').addEventListener('change', () => renderList().catch(report));
 $('#list-category').addEventListener('change', () => renderList().catch(report));
@@ -592,7 +592,7 @@ function budgetHtml(s) {
   if (!s.budgets.length) return '<p class="hint">이 달 예산이 없습니다. 설정 › 예산에서 정하세요.</p>';
   const totalBudget = s.budgets.reduce((n, b) => n + b.budget, 0);
   const unbudgeted = s.expense - s.budgets.reduce((n, b) => n + b.spent, 0);
-  const note = unbudgeted > 0 ? `<div class="left-text">예산 없는 카테고리 지출 ${won(unbudgeted)} 포함</div>` : '';
+  const note = unbudgeted > 0 ? `<div class="left-text">예산 없는 항목 지출 ${won(unbudgeted)} 포함</div>` : '';
   return `<div class="budget-total">${budgetBar('전체', s.expense, totalBudget, note)}</div>` +
     s.budgets.map(b => budgetBar(b.category, b.spent, b.budget)).join('');
 }
@@ -728,7 +728,7 @@ function renderCategories() {
     <span class="grow">${esc(c.name)} <small>${esc(c.type)}</small></span>
     <button type="button" data-edit="${c.id}">수정</button>
     <button type="button" class="danger" data-del="${c.id}">삭제</button></li>`).join('')
-    || '<li class="hint">카테고리를 추가하세요</li>';
+    || '<li class="hint">항목을 추가하세요</li>';
 }
 
 // 계좌·카테고리 편집 폼 공통 처리
@@ -784,7 +784,7 @@ setupEditor({
                  opening_balance: Number(digits($('#acc-opening').value)) || 0 }),
 });
 setupEditor({
-  prefix: 'cat', path: '/api/categories', label: '카테고리', items: () => state.categories,
+  prefix: 'cat', path: '/api/categories', label: '항목', items: () => state.categories,
   fill: c => { $('#cat-name').value = c.name; $('#cat-type').value = c.type; },
   read: () => ({ name: $('#cat-name').value.trim(), type: $('#cat-type').value }),
 });
@@ -804,7 +804,7 @@ async function renderBudgets() {
     <input type="text" inputmode="numeric" data-cat="${c.id}" data-old="${byId.get(c.id) ?? ''}"
       value="${byId.has(c.id) ? byId.get(c.id).toLocaleString('ko-KR') : ''}" placeholder="없음"
       aria-label="${esc(c.name)} 예산"></li>`).join('')
-    || '<li class="hint">지출 카테고리를 먼저 추가하세요</li>';
+    || '<li class="hint">지출 항목을 먼저 추가하세요</li>';
   $$('#budget-list input').forEach(i => i.addEventListener('input', () => {
     formatAmountInput(i);
     showBudgetTotal();
@@ -826,7 +826,7 @@ $('#budget-copy').addEventListener('click', async () => {
     const have = new Set(current.map(b => b.category_id));
     const todo = prevBudgets.filter(b => !have.has(b.category_id));
     if (!prevBudgets.length) return toast(`${monthLabel(prev)} 예산이 없습니다`);
-    if (!todo.length) return toast('이미 모든 카테고리에 예산이 있습니다');
+    if (!todo.length) return toast('이미 모든 항목에 예산이 있습니다');
     if (!confirm(`${monthLabel(prev)} 예산 ${todo.length}건을 ${monthLabel(month)}로 복사할까요?\n` +
                  '이미 정한 예산은 그대로 둡니다.')) return;
     for (const b of todo) {
@@ -957,7 +957,7 @@ function download(filename, text, type) {
 function showDataInfo() {
   const d = ledger?.data;
   if (!d) return;
-  $('#data-info').textContent = `저장소 ${ledger.store.repo} · 거래 ${d.transactions.length}건 · 계좌 ${d.accounts.length} · 카테고리 ${d.categories.length}`;
+  $('#data-info').textContent = `저장소 ${ledger.store.repo} · 거래 ${d.transactions.length}건 · 계좌 ${d.accounts.length} · 항목 ${d.categories.length}`;
 }
 
 $('#export-csv').addEventListener('click', () => {

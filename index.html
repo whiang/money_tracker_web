@@ -52,7 +52,7 @@
           <span>원</span>
         </div>
       </label>
-      <label id="tx-category-label">카테고리
+      <label id="tx-category-label">항목
         <select id="tx-category"></select>
       </label>
       <p class="hint budget-hint" id="tx-budget-hint" hidden></p>
@@ -108,7 +108,7 @@
     </header>
     <div class="filters">
       <select id="list-account" aria-label="계좌 필터"></select>
-      <select id="list-category" aria-label="카테고리 필터"></select>
+      <select id="list-category" aria-label="항목 필터"></select>
     </div>
     <div class="totals" id="list-totals"></div>
     <div id="list-body"></div>
@@ -131,8 +131,8 @@
       <div id="sum-budgets"></div>
     </div>
     <div class="card">
-      <h3>카테고리별 지출</h3>
-      <div class="donut-wrap"><canvas id="chart-donut" aria-label="카테고리별 지출 도넛 차트"></canvas></div>
+      <h3>항목별 지출</h3>
+      <div class="donut-wrap"><canvas id="chart-donut" aria-label="항목별 지출 도넛 차트"></canvas></div>
       <ul class="legend" id="donut-legend"></ul>
     </div>
     <div class="card">
@@ -165,7 +165,7 @@
     </details>
 
     <details class="card">
-      <summary>카테고리</summary>
+      <summary>항목</summary>
       <ul class="rows" id="cat-list"></ul>
       <form id="cat-form" class="form inline-form">
         <input type="hidden" id="cat-id">
@@ -223,7 +223,7 @@
           <fieldset><legend>메모 열 (여러 개 선택 가능)</legend><div id="imp-memo" class="checks"></div></fieldset>
           <div class="grid2">
             <label>구분 열 (선택) <select data-map="type"></select></label>
-            <label>카테고리 열 (선택) <select data-map="category"></select></label>
+            <label>항목 열 (선택) <select data-map="category"></select></label>
           </div>
           <div class="preview" id="imp-preview"></div>
           <button type="submit" class="primary">가져오기</button>

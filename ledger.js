@@ -151,8 +151,8 @@ function normalizeTransaction(data, body) {
     if (toId === accountId) throw new ApiError(400, '출금 계좌와 입금 계좌가 같습니다');
     tx.to_account_id = toId;
   } else {
-    const catId = resolveRef(data.categories, body, 'category_id', 'category', '카테고리', c => c.type === type);
-    if (catId === null) throw new ApiError(400, '카테고리를 선택하세요');
+    const catId = resolveRef(data.categories, body, 'category_id', 'category', '항목', c => c.type === type);
+    if (catId === null) throw new ApiError(400, '항목을 선택하세요');
     tx.category_id = catId;
   }
   return tx;
@@ -236,17 +236,17 @@ function saveAccount(data, body, id = null) {
 }
 
 function saveCategory(data, body, id = null) {
-  const current = id ? findById(data.categories, id, '카테고리') : {};
+  const current = id ? findById(data.categories, id, '항목') : {};
   const merged = { ...current };
   for (const k of ['name', 'type']) if (k in body) merged[k] = body[k];
   const name = String(merged.name ?? '').trim();
-  if (!name) throw new ApiError(400, '카테고리 이름을 입력하세요');
-  if (!CATEGORY_TYPES.includes(merged.type)) throw new ApiError(400, '카테고리 구분은 수입 또는 지출이어야 합니다');
+  if (!name) throw new ApiError(400, '항목 이름을 입력하세요');
+  if (!CATEGORY_TYPES.includes(merged.type)) throw new ApiError(400, '항목 구분은 수입 또는 지출이어야 합니다');
   if (id && merged.type !== current.type && data.transactions.some(t => t.category_id === id)) {
-    throw new ApiError(409, '거래가 있는 카테고리는 수입/지출 구분을 바꿀 수 없습니다');
+    throw new ApiError(409, '거래가 있는 항목은 수입/지출 구분을 바꿀 수 없습니다');
   }
   if (data.categories.some(c => c.name === name && c.type === merged.type && c.id !== id)) {
-    throw new ApiError(409, `같은 이름의 카테고리가 있습니다: ${name}`);
+    throw new ApiError(409, `같은 이름의 항목이 있습니다: ${name}`);
   }
   if (id) {
     Object.assign(current, { name, type: merged.type });
@@ -267,9 +267,9 @@ function deleteAccount(data, id) {
 }
 
 function deleteCategory(data, id) {
-  findById(data.categories, id, '카테고리');
+  findById(data.categories, id, '항목');
   if (data.transactions.some(t => t.category_id === id)) {
-    throw new ApiError(409, '거래가 있는 카테고리은(는) 삭제할 수 없습니다');
+    throw new ApiError(409, '거래가 있는 항목은 삭제할 수 없습니다');
   }
   data.categories = data.categories.filter(c => c.id !== id);
   data.budgets = data.budgets.filter(b => b.category_id !== id);  // 서버판의 ON DELETE CASCADE
@@ -292,8 +292,8 @@ function listBudgets(data, query) {
 }
 
 function saveBudget(data, body) {
-  const categoryId = resolveRef(data.categories, body, 'category_id', 'category', '카테고리', c => c.type === '지출');
-  if (categoryId === null) throw new ApiError(400, '지출 카테고리를 선택하세요');
+  const categoryId = resolveRef(data.categories, body, 'category_id', 'category', '항목', c => c.type === '지출');
+  if (categoryId === null) throw new ApiError(400, '지출 항목을 선택하세요');
   const month = parseMonth(body.month);
   const amount = parseInt_(body.amount, '예산');
   if (amount < 0) throw new ApiError(400, '예산은 0 이상이어야 합니다');
@@ -381,7 +381,7 @@ export function exportTransactionsCsv(data) {
     .map(t => txView(data, t))
     .map(t => [t.id, t.date, t.date.slice(0, 7), t.type, t.category || '', t.amount, t.account,
                t.to_account || '', t.memo, t.source]);
-  return toCsv(['ID', '날짜', '월', '구분', '카테고리', '금액', '계좌', '입금계좌', '메모', '출처'], rows);
+  return toCsv(['ID', '날짜', '월', '구분', '항목', '금액', '계좌', '입금계좌', '메모', '출처'], rows);
 }
 
 export function parseCsv(text) {
@@ -690,7 +690,7 @@ function importRows(data, body) {
       if (!CATEGORY_TYPES.includes(row.type)) throw new ApiError(400, '구분은 수입 또는 지출이어야 합니다');
       const amount = parseInt_(row.amount, '금액');
       if (amount <= 0) throw new ApiError(400, '금액은 0보다 커야 합니다');
-      const categoryId = resolveRef(data.categories, row, 'category_id', 'category', '카테고리', c => c.type === row.type);
+      const categoryId = resolveRef(data.categories, row, 'category_id', 'category', '항목', c => c.type === row.type);
       const balance = row.balance === null || row.balance === undefined || row.balance === '' ? null : parseInt_(row.balance, '잔액');
       const time = String(row.time || '').trim();
       if (time && !/^\d{2}:\d{2}(:\d{2})?$/.test(time)) throw new ApiError(400, '시각 형식이 잘못되었습니다');
@@ -726,9 +726,9 @@ const ROUTES = [
   ['PUT', /^\/api\/accounts\/(\d+)$/, (d, m, q, b) => saveAccount(d, b, Number(m[1])), '계좌 수정'],
   ['DELETE', /^\/api\/accounts\/(\d+)$/, (d, m) => deleteAccount(d, Number(m[1])), '계좌 삭제'],
   ['GET', /^\/api\/categories$/, d => [...d.categories].sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name)).map(c => ({ ...c }))],
-  ['POST', /^\/api\/categories$/, (d, m, q, b) => saveCategory(d, b), '카테고리 추가'],
-  ['PUT', /^\/api\/categories\/(\d+)$/, (d, m, q, b) => saveCategory(d, b, Number(m[1])), '카테고리 수정'],
-  ['DELETE', /^\/api\/categories\/(\d+)$/, (d, m) => deleteCategory(d, Number(m[1])), '카테고리 삭제'],
+  ['POST', /^\/api\/categories$/, (d, m, q, b) => saveCategory(d, b), '항목 추가'],
+  ['PUT', /^\/api\/categories\/(\d+)$/, (d, m, q, b) => saveCategory(d, b, Number(m[1])), '항목 수정'],
+  ['DELETE', /^\/api\/categories\/(\d+)$/, (d, m) => deleteCategory(d, Number(m[1])), '항목 삭제'],
   ['GET', /^\/api\/budgets$/, (d, m, q) => listBudgets(d, q)],
   ['POST', /^\/api\/budgets$/, (d, m, q, b) => saveBudget(d, b), '예산 저장'],
   ['DELETE', /^\/api\/budgets\/(\d+)\/(\d{4}-\d{2})$/, (d, m) => deleteBudget(d, Number(m[1]), m[2]), '예산 삭제'],
