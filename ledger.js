@@ -682,10 +682,7 @@ function previewImage(data, body) {
   const rows = parseStatement(body.ocr, body.today || todayIso());
   for (const row of rows) {
     row.category_id = null;
-    if (gift && row.charge && row.date && row.amount) {
-      Object.assign(row, { type: '이체', from_account_id: chargeSource(data, accountId), status: 'ok',
-                           note: '충전: 돈이 빠진 출금 출처를 확인하세요' });
-    }
+    if (gift && row.charge && row.date && row.amount) giftChargeRow(data, accountId, row, rows);
     delete row.charge;
     const giftTo = !gift && row.type === '지출' && row.date && row.amount ? giftTarget(data, accountId, row.memo) : null;
     if (giftTo) {
@@ -713,6 +710,29 @@ function sameDayAmount(t, row, accountId) {
   if (t.type !== '이체') return t.account_id === accountId && t.type === row.type;
   const out = row.type === '지출' || (row.type === '이체' && row.to_account_id !== undefined);
   return out ? t.account_id === accountId : t.to_account_id === accountId;
+}
+
+// 상품권 앱의 '충전' 금액은 할인까지 들어간 충전액(C)이다. 실제로 계좌에서 빠진 돈 = C − 선할인.
+// ① 같은 날 이 상품권으로 들어온 이체(은행 캡처에서 넣은 것)가 있으면 충전은 이미 들어 있고, 차액만 할인 수입으로 둔다.
+// ② 없으면 이체로 두되 금액은 C − 선할인(같은 캡처에 선할인 줄이 있을 때). 선할인 줄이 없으면 C로 두고,
+//    사용자가 실제 출금액으로 고치면 차액을 할인 수입으로 함께 저장한다(charged).
+function giftChargeRow(data, accountId, row, rows) {
+  const charged = row.amount;
+  const discount = rows.find(r => r !== row && r.date === row.date && r.type === '수입' && r.memo.startsWith('선할인'))?.amount ?? null;
+  const paid = data.transactions.find(t => t.type === '이체' && t.to_account_id === accountId && t.date === row.date && t.amount <= charged);
+  if (paid && discount === null && charged > paid.amount) {
+    Object.assign(row, { type: '수입', amount: charged - paid.amount, memo: `선할인(충전) ${row.memo.replace(/^충전\s*/, '')}`.trim(), status: 'ok',
+      note: `계좌에서 ${paid.amount.toLocaleString('ko-KR')}원 충전 이체가 이미 있어, 충전 ${charged.toLocaleString('ko-KR')}원과의 차액을 할인 수입으로 둡니다` });
+  } else if (paid) {
+    Object.assign(row, { type: '이체', amount: paid.amount, from_account_id: paid.account_id, status: 'duplicate',
+      note: `계좌에서 ${paid.amount.toLocaleString('ko-KR')}원 충전 이체가 이미 있습니다 (충전 ${charged.toLocaleString('ko-KR')}원)` });
+  } else {
+    Object.assign(row, { type: '이체', amount: discount === null ? charged : charged - discount, from_account_id: chargeSource(data, accountId), status: 'ok',
+      note: discount !== null
+        ? `충전 ${charged.toLocaleString('ko-KR')}원 − 선할인 ${discount.toLocaleString('ko-KR')}원 = 출금액. 출금 출처를 확인하세요`
+        : `충전 ${charged.toLocaleString('ko-KR')}원. 금액을 계좌에서 실제로 빠진 돈으로 고치면 차액은 할인 수입으로 함께 저장합니다`,
+      ...(discount === null ? { charged } : {}) });
+  }
 }
 
 // 은행 내역의 메모가 상품권 출처 이름(앞부분 'JY-' 등 뺀 것)이면 그 상품권으로 가는 충전 이체로 본다.
@@ -806,6 +826,13 @@ function importRows(data, body) {
     if (key) keys.add(key);
     insertTx(data, tx, 'import', key);
     added++;
+    // 상품권 충전 행을 실제 출금액으로 고친 경우: 차액은 할인 수입
+    const charged = Number(row.charged) || 0;
+    if (tx.type === '이체' && tx.to_account_id === accountId && charged > tx.amount) {
+      insertTx(data, { date: tx.date, type: '수입', amount: charged - tx.amount, account_id: accountId,
+                       memo: '선할인(충전)', category_id: giftCategoryId(data), to_account_id: null }, 'import');
+      added++;
+    }
   });
   return { added, skipped, errors };
 }

@@ -533,7 +533,7 @@ $('#img-save').addEventListener('click', async () => {
     const result = await api('POST', '/api/import/rows', {
       account_id: Number($('#img-account').value),
       rows: chosen.map(r => ({ date: r.date, type: r.type, amount: r.amount, memo: r.memo.trim(),
-                               category_id: r.category_id, from_account_id: r.from_account_id, to_account_id: r.to_account_id, balance: r.balance, time: r.time,
+                               category_id: r.category_id, from_account_id: r.from_account_id, to_account_id: r.to_account_id, charged: r.charged, balance: r.balance, time: r.time,
                                force: r.status === 'duplicate' })),
     });
     const errors = result.errors.map(x => `${x.row}번째: ${x.error}`).join(', ');
