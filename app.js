@@ -267,12 +267,24 @@ function syncTypeFields() {
   $('#tx-to-label').hidden = !transfer;
   $('#tx-account-caption').textContent = transfer ? '출금 출처' : '출처';
   fillTxSelects();
+  syncChargeField();
   updateBudgetHint();
+}
+
+// 상품권 출처로 이체(충전)할 때만 '충전된 금액' 칸을 보인다 (할인 차액은 수입으로 따로 저장)
+function chargeVisible() {
+  const to = state.accounts.find(a => a.id === Number($('#tx-to-account').value));
+  return txType() === '이체' && !state.editing && to?.kind === '상품권';
+}
+function syncChargeField() {
+  $('#tx-charge-label').hidden = !chargeVisible();
 }
 
 $$('input[name=type]', form).forEach(r => r.addEventListener('change', syncTypeFields));
 $('#tx-amount').addEventListener('input', e => { formatAmountInput(e.target); updateBudgetHint(); });
 $('#tx-category').addEventListener('change', updateBudgetHint);
+$('#tx-to-account').addEventListener('change', syncChargeField);
+$('#tx-charge').addEventListener('input', e => formatAmountInput(e.target));
 $('#tx-date').addEventListener('change', updateBudgetHint);
 
 // 지출 카테고리를 고르면 그 달 남은 예산과 저장 후 남을 금액을 보여 준다
@@ -318,6 +330,8 @@ function txBody() {
   };
   if (type === '이체') body.to_account_id = Number($('#tx-to-account').value) || null;
   else body.category_id = Number($('#tx-category').value) || null;
+  const charged = Number(digits($('#tx-charge').value));
+  if (chargeVisible() && charged) body.charged = charged;
   return body;
 }
 
@@ -331,7 +345,7 @@ async function saveTx(force = false) {
       endEdit();
     } else {
       await api('POST', '/api/transactions', { ...body, source: 'web', force });
-      toast(`저장했습니다 · ${won(body.amount)}`);
+      toast(`저장했습니다 · ${won(body.amount)}` + (body.charged > body.amount ? ` (할인 ${won(body.charged - body.amount)} 수입)` : ''));
     }
     await reloadAll();
   } catch (err) {
@@ -457,13 +471,17 @@ function renderImageRows() {
       <div class="grid2">
         <input type="date" data-f="date" value="${esc(r.date || '')}" aria-label="날짜">
         <select data-f="type" aria-label="구분">
-          ${['지출', '수입'].map(t => `<option${t === r.type ? ' selected' : ''}>${t}</option>`).join('')}
+          ${['지출', '수입', ...(r.type === '이체' || r.from_account_id !== undefined ? ['이체'] : [])]
+            .map(t => `<option${t === r.type ? ' selected' : ''}>${t}</option>`).join('')}
         </select>
         <input type="text" inputmode="numeric" data-f="amount" placeholder="금액" aria-label="금액"
           value="${r.amount ? r.amount.toLocaleString('ko-KR') : ''}">
-        <select data-f="category_id" aria-label="항목"><option value="">항목 없음</option>
+        ${r.type === '이체' ? `<select data-f="from_account_id" aria-label="출금 출처"><option value="">출금 출처 선택</option>
+          ${state.accounts.filter(a => a.id !== Number($('#img-account').value)).map(a =>
+            `<option value="${a.id}"${a.id === r.from_account_id ? ' selected' : ''}>${esc(a.name)}에서</option>`).join('')}
+        </select>` : `<select data-f="category_id" aria-label="항목"><option value="">항목 없음</option>
           ${cats.map(c => `<option value="${c.id}"${c.id === r.category_id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}
-        </select>
+        </select>`}
       </div>
       <input type="text" data-f="memo" value="${esc(r.memo)}" placeholder="메모" aria-label="메모">
       ${r.note && r.note !== '잔액 검산 일치' ? `<div class="img-note">${esc(r.note)}</div>` : ''}
@@ -489,8 +507,8 @@ $('#img-rows').addEventListener('input', e => {
   } else if (field === 'amount') {
     formatAmountInput(e.target);
     row.amount = Number(digits(e.target.value)) || null;
-  } else if (field === 'category_id') {
-    row.category_id = Number(e.target.value) || null;
+  } else if (field === 'category_id' || field === 'from_account_id') {
+    row[field] = Number(e.target.value) || null;
   } else {
     row[field] = e.target.value;
     if (field === 'type') { row.category_id = null; renderImageRows(); }
@@ -509,11 +527,13 @@ $('#img-save').addEventListener('click', async () => {
   if (!chosen.length) return toast('저장할 행을 체크하세요');
   const bad = chosen.find(r => !r.date || !r.amount);
   if (bad) return toast('체크한 행에 날짜와 금액을 모두 넣으세요');
+  if (chosen.some(r => r.type === '이체' && !r.from_account_id)) return toast('충전 행의 출금 출처를 고르세요');
   try {
     const result = await api('POST', '/api/import/rows', {
       account_id: Number($('#img-account').value),
       rows: chosen.map(r => ({ date: r.date, type: r.type, amount: r.amount, memo: r.memo.trim(),
-                               category_id: r.category_id, balance: r.balance, time: r.time, force: r.status === 'duplicate' })),
+                               category_id: r.category_id, from_account_id: r.from_account_id, balance: r.balance, time: r.time,
+                               force: r.status === 'duplicate' })),
     });
     const errors = result.errors.map(x => `${x.row}번째: ${x.error}`).join(', ');
     $('#img-status').textContent = `저장 ${result.added}건, 이미 있어 건너뜀 ${result.skipped}건` +

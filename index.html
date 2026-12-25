@@ -62,6 +62,9 @@
       <label id="tx-to-label" hidden>입금 출처
         <select id="tx-to-account"></select>
       </label>
+      <label id="tx-charge-label" hidden>충전된 금액 (할인 포함)
+        <input type="text" inputmode="numeric" id="tx-charge" placeholder="비우면 출금 금액과 같음">
+      </label>
       <label>날짜
         <input type="date" id="tx-date" required>
       </label>
@@ -155,7 +158,7 @@
       <form id="acc-form" class="form inline-form">
         <input type="hidden" id="acc-id">
         <input type="text" id="acc-name" placeholder="이름" required maxlength="50">
-        <select id="acc-kind"><option>계좌</option><option>카드</option><option>현금</option></select>
+        <select id="acc-kind"><option>계좌</option><option>카드</option><option>현금</option><option>상품권</option></select>
         <input type="text" id="acc-opening" inputmode="numeric" placeholder="시작 잔액">
         <div class="buttons">
           <button type="submit" class="primary" id="acc-submit">추가</button>
