@@ -760,11 +760,11 @@ const ROUTES = [
   ['POST', /^\/api\/import\/rows$/, (d, m, q, b) => importRows(d, b), '사진 가져오기'],
 ].map(([method, pattern, handler, message]) => ({ method, pattern, handler, message }));
 
-// 항목 표시 순서: 수입·저축 먼저, 기타 맨 끝, 나머지는 가나다 순
-const CATEGORY_RANK = { 수입: -2, 저축: -1, 기타: 1 };
+// 항목 표시 순서: 아래 순서대로, 목록에 없는 항목은 그 뒤에 가나다 순, 기타는 맨 끝
+const CATEGORY_ORDER = ['수입', '지출형저축', '식비', '생활비', '공과금', '통신비', '보험료', '교통비', '문화비', '의료비', '경조사비'];
+const categoryRank = name => name === '기타' ? Infinity : (i => i < 0 ? CATEGORY_ORDER.length : i)(CATEGORY_ORDER.indexOf(name));
 export function compareCategories(a, b) {
-  return (CATEGORY_RANK[a.name] || 0) - (CATEGORY_RANK[b.name] || 0) ||
-    a.name.localeCompare(b.name, 'ko') || a.type.localeCompare(b.type);
+  return (categoryRank(a.name) - categoryRank(b.name)) || a.name.localeCompare(b.name, 'ko') || a.type.localeCompare(b.type);
 }
 
 export function normalizeData(raw) {
