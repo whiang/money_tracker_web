@@ -109,6 +109,17 @@ function showLogin(message = '') {
 
 function connect(config) {
   ledger = new Ledger(new GitHubStore(config));
+  categoryRules = null;
+}
+
+// 사진 입력 때 항목을 고르는 규칙 (데이터 저장소의 category_rules.json, 없으면 이 가계부의 기록만 쓴다)
+let categoryRules = null;
+async function loadRules() {
+  if (!categoryRules) {
+    const { token, repo } = ledger.store;
+    categoryRules = (await new GitHubStore({ token, repo, path: 'category_rules.json' }).load()).data || {};
+  }
+  return categoryRules;
 }
 
 async function start() {
@@ -403,10 +414,11 @@ $('#img-analyze').addEventListener('click', async () => {
   const seen = new Set();
   try {
     const ocr = await loadOcr();
+    const rules = await loadRules();
     for (let i = 0; i < files.length; i++) {
       status.textContent = `사진 ${i + 1}/${files.length} 분석 중…`;
       const lines = await ocr.recognize(files[i], mb => { status.textContent = downloadNote(mb); });
-      const res = await api('POST', '/api/import/image', { ocr: lines, account_id: accountId, today: today() });
+      const res = await api('POST', '/api/import/image', { ocr: lines, account_id: accountId, today: today(), rules });
       for (const row of res.rows) {
         // 겹치게 찍은 사진의 같은 거래는 한 번만 저장 대상으로 둔다
         const key = [row.date, row.type, row.amount, row.balance ?? (row.time || row.memo)].join('|');

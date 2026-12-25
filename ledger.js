@@ -666,12 +666,34 @@ function previewImage(data, body) {
                                                t.type === row.type && t.amount === row.amount);
       if (same) Object.assign(row, { status: 'duplicate', note: `같은 날 같은 금액 거래가 있습니다 (${same.memo || '메모 없음'}, ${same.source})` });
     }
-    // 같은 메모로 전에 고른 카테고리를 추천한다
-    const prev = [...data.transactions].reverse()
-      .find(t => t.memo === row.memo && t.type === row.type && t.category_id !== null);
-    if (prev) row.category_id = prev.category_id;
+    row.category_id = suggestCategory(data, body.rules, row.type, row.memo);
   }
   return { rows };
+}
+
+// 메모 정리: 법인 표기·숫자·기호·공백을 빼고 소문자로 (build_category_rules.py norm_memo와 같음)
+export function normMemo(memo) {
+  return String(memo || '').replace(/㈜/g, '(주)').toLowerCase()
+    .replace(/\(주\)|\(유\)|\(사\)|주식회사/g, '').replace(/[^\p{L}]+/gu, '');
+}
+
+// 항목 고르기: ① 이 가계부에서 같은 메모로 전에 고른 항목 ② 엑셀에서 만든 규칙(rules)의 같은 메모
+// ③ 규칙의 낱말(긴 것부터) ④ 일반 낱말. 규칙의 항목 이름이 웹판 항목에 없으면 고르지 않는다.
+export function suggestCategory(data, rules, type, memo) {
+  const n = normMemo(memo);
+  if (!n) return null;
+  const prev = [...data.transactions].reverse()
+    .find(t => t.type === type && t.category_id !== null && normMemo(t.memo) === n);
+  if (prev) return prev.category_id;
+  if (!rules) return null;
+  const byName = name => data.categories.find(c => c.type === type && c.name === name)?.id ?? null;
+  const exact = rules.memos?.[`${type}|${n}`];
+  if (exact) return byName(exact);
+  for (const list of [rules.keywords, rules.hand]) {
+    const hit = (list || []).find(([t, word]) => t === type && n.includes(word));
+    if (hit) return byName(hit[2]);
+  }
+  return null;
 }
 
 // 미리보기에서 고른 행을 저장한다. force는 중복 표시를 사용자가 직접 체크한 행.
