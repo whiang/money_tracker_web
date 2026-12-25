@@ -747,7 +747,7 @@ const ROUTES = [
   ['POST', /^\/api\/accounts$/, (d, m, q, b) => saveAccount(d, b), '계좌 추가'],
   ['PUT', /^\/api\/accounts\/(\d+)$/, (d, m, q, b) => saveAccount(d, b, Number(m[1])), '계좌 수정'],
   ['DELETE', /^\/api\/accounts\/(\d+)$/, (d, m) => deleteAccount(d, Number(m[1])), '계좌 삭제'],
-  ['GET', /^\/api\/categories$/, d => [...d.categories].sort((a, b) => a.name.localeCompare(b.name, 'ko') || a.type.localeCompare(b.type)).map(c => ({ ...c }))],
+  ['GET', /^\/api\/categories$/, d => [...d.categories].sort(compareCategories).map(c => ({ ...c }))],
   ['POST', /^\/api\/categories$/, (d, m, q, b) => saveCategory(d, b), '항목 추가'],
   ['PUT', /^\/api\/categories\/(\d+)$/, (d, m, q, b) => saveCategory(d, b, Number(m[1])), '항목 수정'],
   ['DELETE', /^\/api\/categories\/(\d+)$/, (d, m) => deleteCategory(d, Number(m[1])), '항목 삭제'],
@@ -759,6 +759,13 @@ const ROUTES = [
   ['POST', /^\/api\/import\/image$/, (d, m, q, b) => previewImage(d, b)],
   ['POST', /^\/api\/import\/rows$/, (d, m, q, b) => importRows(d, b), '사진 가져오기'],
 ].map(([method, pattern, handler, message]) => ({ method, pattern, handler, message }));
+
+// 항목 표시 순서: 수입·저축 먼저, 기타 맨 끝, 나머지는 가나다 순
+const CATEGORY_RANK = { 수입: -2, 저축: -1, 기타: 1 };
+export function compareCategories(a, b) {
+  return (CATEGORY_RANK[a.name] || 0) - (CATEGORY_RANK[b.name] || 0) ||
+    a.name.localeCompare(b.name, 'ko') || a.type.localeCompare(b.type);
+}
 
 export function normalizeData(raw) {
   const data = { ...emptyData(), ...(raw || {}) };

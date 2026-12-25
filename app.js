@@ -1,6 +1,6 @@
 // 웹판(GitHub Pages): 서버판 static/app.js와 같은 화면. 데이터는 ledger.js가 브라우저 안에서 처리하고
 // store.js가 비공개 GitHub 저장소의 JSON에 저장한다.
-import { Ledger } from './ledger.js';
+import { Ledger, compareCategories } from './ledger.js';
 import { GitHubStore } from './store.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -735,7 +735,7 @@ function renderAccounts() {
 }
 
 function renderCategories() {
-  const sorted = [...state.categories].sort((a, b) => a.name.localeCompare(b.name, 'ko') || a.type.localeCompare(b.type));
+  const sorted = [...state.categories].sort(compareCategories);
   $('#cat-list').innerHTML = sorted.map(c => `<li>
     <span class="grow">${esc(c.name)} <small>${esc(c.type)}</small></span>
     <button type="button" data-edit="${c.id}">수정</button>
