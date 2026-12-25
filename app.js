@@ -471,15 +471,16 @@ function renderImageRows() {
       <div class="grid2">
         <input type="date" data-f="date" value="${esc(r.date || '')}" aria-label="날짜">
         <select data-f="type" aria-label="구분">
-          ${['지출', '수입', ...(r.type === '이체' || r.from_account_id !== undefined ? ['이체'] : [])]
+          ${['지출', '수입', ...(r.type === '이체' || r.from_account_id !== undefined || r.to_account_id !== undefined ? ['이체'] : [])]
             .map(t => `<option${t === r.type ? ' selected' : ''}>${t}</option>`).join('')}
         </select>
         <input type="text" inputmode="numeric" data-f="amount" placeholder="금액" aria-label="금액"
           value="${r.amount ? r.amount.toLocaleString('ko-KR') : ''}">
-        ${r.type === '이체' ? `<select data-f="from_account_id" aria-label="출금 출처"><option value="">출금 출처 선택</option>
+        ${r.type === '이체' ? (out => `<select data-f="${out ? 'to_account_id' : 'from_account_id'}" aria-label="${out ? '입금' : '출금'} 출처">
+          <option value="">${out ? '입금' : '출금'} 출처 선택</option>
           ${state.accounts.filter(a => a.id !== Number($('#img-account').value)).map(a =>
-            `<option value="${a.id}"${a.id === r.from_account_id ? ' selected' : ''}>${esc(a.name)}에서</option>`).join('')}
-        </select>` : `<select data-f="category_id" aria-label="항목"><option value="">항목 없음</option>
+            `<option value="${a.id}"${a.id === (out ? r.to_account_id : r.from_account_id) ? ' selected' : ''}>${out ? '→ ' + esc(a.name) : esc(a.name) + '에서'}</option>`).join('')}
+        </select>`)(r.to_account_id !== undefined) : `<select data-f="category_id" aria-label="항목"><option value="">항목 없음</option>
           ${cats.map(c => `<option value="${c.id}"${c.id === r.category_id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}
         </select>`}
       </div>
@@ -507,7 +508,7 @@ $('#img-rows').addEventListener('input', e => {
   } else if (field === 'amount') {
     formatAmountInput(e.target);
     row.amount = Number(digits(e.target.value)) || null;
-  } else if (field === 'category_id' || field === 'from_account_id') {
+  } else if (field === 'category_id' || field === 'from_account_id' || field === 'to_account_id') {
     row[field] = Number(e.target.value) || null;
   } else {
     row[field] = e.target.value;
@@ -527,12 +528,12 @@ $('#img-save').addEventListener('click', async () => {
   if (!chosen.length) return toast('저장할 행을 체크하세요');
   const bad = chosen.find(r => !r.date || !r.amount);
   if (bad) return toast('체크한 행에 날짜와 금액을 모두 넣으세요');
-  if (chosen.some(r => r.type === '이체' && !r.from_account_id)) return toast('충전 행의 출금 출처를 고르세요');
+  if (chosen.some(r => r.type === '이체' && !(r.to_account_id ?? r.from_account_id))) return toast('이체 행의 상대 출처를 고르세요');
   try {
     const result = await api('POST', '/api/import/rows', {
       account_id: Number($('#img-account').value),
       rows: chosen.map(r => ({ date: r.date, type: r.type, amount: r.amount, memo: r.memo.trim(),
-                               category_id: r.category_id, from_account_id: r.from_account_id, balance: r.balance, time: r.time,
+                               category_id: r.category_id, from_account_id: r.from_account_id, to_account_id: r.to_account_id, balance: r.balance, time: r.time,
                                force: r.status === 'duplicate' })),
     });
     const errors = result.errors.map(x => `${x.row}번째: ${x.error}`).join(', ');

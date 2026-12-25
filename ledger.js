@@ -636,7 +636,7 @@ function parseBankStatement(ocr, today) {
           row.amount = toNumber(amount[2]);
           row.sign = amount[1] === '+' ? '+' : amount[1] ? '-' : null;
         }
-      } else if (line.x < width * 0.55) memo.push(text);
+      } else if (line.x < width * 0.55 && !/^\d{4}\s*년\s*\d{1,2}\s*월$/.test(text)) memo.push(text);  // '2026년11월' 달 구분 제목은 뺀다
     }
     row.memo = memo.join(' ');
     return row;
@@ -687,8 +687,13 @@ function previewImage(data, body) {
                            note: '충전: 돈이 빠진 출금 출처를 확인하세요' });
     }
     delete row.charge;
+    const giftTo = !gift && row.type === '지출' && row.date && row.amount ? giftTarget(data, accountId, row.memo) : null;
+    if (giftTo) {
+      Object.assign(row, { type: '이체', to_account_id: giftTo, note: [row.note,
+        '상품권 충전으로 보아 이체로 두었습니다 (할인 금액은 상품권 앱 캡처를 넣으면 수입으로 들어갑니다)'].filter(Boolean).join(' · ') });
+    }
     if (!row.date || !row.amount) continue;
-    const signed = row.type === '지출' ? -row.amount : row.amount;
+    const signed = row.type === '지출' || row.to_account_id !== undefined ? -row.amount : row.amount;
     if (keys.has(imageKey(row.date, signed, accountId, row.balance, row.memo, row.time))) {
       Object.assign(row, { status: 'duplicate', note: '이미 가져온 거래입니다' });
     } else {
@@ -706,7 +711,23 @@ function previewImage(data, body) {
 function sameDayAmount(t, row, accountId) {
   if (t.date !== row.date || t.amount !== row.amount) return false;
   if (t.type !== '이체') return t.account_id === accountId && t.type === row.type;
-  return (t.account_id === accountId && row.type !== '수입') || (t.to_account_id === accountId && row.type !== '지출');
+  const out = row.type === '지출' || (row.type === '이체' && row.to_account_id !== undefined);
+  return out ? t.account_id === accountId : t.to_account_id === accountId;
+}
+
+// 은행 내역의 메모가 상품권 출처 이름(앞부분 'JY-' 등 뺀 것)이면 그 상품권으로 가는 충전 이체로 본다.
+// 상품권 출처가 여럿이면 이 출처에서 마지막으로 충전한 곳, 없으면 이름 앞부분이 같은 곳.
+function giftTarget(data, accountId, memo) {
+  const n = normMemo(memo);
+  if (n.length < 4) return null;
+  const gifts = data.accounts.filter(a => a.kind === '상품권' && a.id !== accountId)
+    .filter(a => { const key = normMemo(a.name.replace(/^[^-]*-/, '')); return n.includes(key) || key.startsWith(n); });
+  if (!gifts.length) return null;
+  const last = [...data.transactions].reverse()
+    .find(t => t.type === '이체' && t.account_id === accountId && gifts.some(g => g.id === t.to_account_id));
+  if (last) return last.to_account_id;
+  const prefix = data.accounts.find(a => a.id === accountId).name.split('-')[0];
+  return (gifts.find(g => g.name.split('-')[0] === prefix) || gifts[0]).id;
 }
 
 // 상품권 충전의 출금 출처 짐작: 이 상품권으로 마지막에 이체한 출처, 없으면 이름 앞부분(JY- 등)이 같은 계좌
@@ -759,18 +780,21 @@ function importRows(data, body) {
       if (!TX_TYPES.includes(row.type)) throw new ApiError(400, '구분은 수입, 지출, 이체 중 하나여야 합니다');
       const amount = parseInt_(row.amount, '금액');
       if (amount <= 0) throw new ApiError(400, '금액은 0보다 커야 합니다');
+      // 이체 행: 상품권 캡처의 충전은 from_account_id → 이 출처, 은행 캡처의 충전 출금은 이 출처 → to_account_id
       const transfer = row.type === '이체';
-      const fromId = transfer ? resolveRef(data.accounts, { account_id: row.from_account_id }, 'account_id', 'account', '출금 출처') : null;
-      if (transfer && (fromId === null || fromId === accountId)) throw new ApiError(400, '이체는 다른 출금 출처를 골라야 합니다');
+      const outgoing = transfer && row.to_account_id !== undefined && row.to_account_id !== null;
+      const otherId = !transfer ? null : resolveRef(data.accounts, { account_id: outgoing ? row.to_account_id : row.from_account_id },
+                                                    'account_id', 'account', outgoing ? '입금 출처' : '출금 출처');
+      if (transfer && (otherId === null || otherId === accountId)) throw new ApiError(400, '이체는 다른 출처를 골라야 합니다');
       const categoryId = transfer ? null : resolveRef(data.categories, row, 'category_id', 'category', '항목', c => c.type === row.type);
       const balance = row.balance === null || row.balance === undefined || row.balance === '' ? null : parseInt_(row.balance, '잔액');
       const time = String(row.time || '').trim();
       if (time && !/^\d{2}:\d{2}(:\d{2})?$/.test(time)) throw new ApiError(400, '시각 형식이 잘못되었습니다');
       const memo = String(row.memo || '').trim();
-      tx = transfer
-        ? { date, type: '이체', amount, account_id: fromId, memo, category_id: null, to_account_id: accountId }
-        : { date, type: row.type, amount, account_id: accountId, memo, category_id: categoryId, to_account_id: null };
-      key = imageKey(date, row.type === '지출' ? -amount : amount, accountId, balance, memo, time);
+      tx = !transfer ? { date, type: row.type, amount, account_id: accountId, memo, category_id: categoryId, to_account_id: null }
+        : outgoing ? { date, type: '이체', amount, account_id: accountId, memo, category_id: null, to_account_id: otherId }
+        : { date, type: '이체', amount, account_id: otherId, memo, category_id: null, to_account_id: accountId };
+      key = imageKey(date, row.type === '지출' || outgoing ? -amount : amount, accountId, balance, memo, time);
     } catch (e) {
       errors.push({ row: i + 1, error: e.message });
       return;
