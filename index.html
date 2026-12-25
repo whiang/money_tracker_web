@@ -56,10 +56,10 @@
         <select id="tx-category"></select>
       </label>
       <p class="hint budget-hint" id="tx-budget-hint" hidden></p>
-      <label><span id="tx-account-caption">계좌</span>
+      <label><span id="tx-account-caption">출처</span>
         <select id="tx-account" required></select>
       </label>
-      <label id="tx-to-label" hidden>입금 계좌
+      <label id="tx-to-label" hidden>입금 출처
         <select id="tx-to-account"></select>
       </label>
       <label>날짜
@@ -79,7 +79,7 @@
     <details class="card" id="img-card">
       <summary>사진으로 입력 (은행 앱 캡처)</summary>
       <div class="form">
-        <label>계좌 <select id="img-account"></select></label>
+        <label>출처 <select id="img-account"></select></label>
         <label>거래내역 캡처 (여러 장 가능)
           <input type="file" id="img-files" accept="image/*" multiple>
         </label>
@@ -107,7 +107,7 @@
       <button type="button" class="nav-next" aria-label="다음 달">›</button>
     </header>
     <div class="filters">
-      <select id="list-account" aria-label="계좌 필터"></select>
+      <select id="list-account" aria-label="출처 필터"></select>
       <select id="list-category" aria-label="항목 필터"></select>
     </div>
     <div class="totals" id="list-totals"></div>
@@ -140,7 +140,7 @@
       <div class="trend-wrap"><canvas id="chart-trend" aria-label="최근 12개월 수입 지출 막대 차트"></canvas></div>
     </div>
     <div class="card">
-      <h3>계좌별 잔액 <small id="sum-balance-note"></small></h3>
+      <h3>출처별 잔액 <small id="sum-balance-note"></small></h3>
       <table class="balances" id="sum-accounts"></table>
     </div>
   </section>
@@ -150,7 +150,7 @@
     <header class="tab-head"><h2>설정</h2></header>
 
     <details class="card" open>
-      <summary>계좌</summary>
+      <summary>출처</summary>
       <ul class="rows" id="acc-list"></ul>
       <form id="acc-form" class="form inline-form">
         <input type="hidden" id="acc-id">
@@ -207,7 +207,7 @@
             <input type="number" id="imp-skip" min="0" value="0">
           </label>
         </div>
-        <label>가져올 계좌 <select id="imp-account"></select></label>
+        <label>가져올 출처 <select id="imp-account"></select></label>
         <div id="imp-mapping" hidden>
           <p class="hint">열 매핑</p>
           <label>날짜 열 <select data-map="date"></select></label>

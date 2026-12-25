@@ -177,7 +177,7 @@ async function loadRefs() {
   fillTxSelects();
   fillFilterSelects();
   fillSelect($('#imp-account'), accounts.map(a => [a.id, a.name]));
-  fillSelect($('#img-account'), accounts.map(a => [a.id, a.name]), '계좌 선택');
+  fillSelect($('#img-account'), accounts.map(a => [a.id, a.name]), '출처 선택');
   const lastImgAccount = storageGet('imgAccount');
   if (!$('#img-account').value && lastImgAccount && accounts.some(a => a.id === lastImgAccount)) {
     $('#img-account').value = lastImgAccount;
@@ -257,15 +257,15 @@ function fillTxSelects() {
   const cats = state.categories.filter(c => c.type === (type === '수입' ? '수입' : '지출'));
   fillSelect($('#tx-category'), cats.map(c => [c.id, c.name]), '항목 선택');
   const accounts = state.accounts.map(a => [a.id, `${a.name} (${a.kind})`]);
-  fillSelect($('#tx-account'), accounts, '계좌 선택');
-  fillSelect($('#tx-to-account'), accounts, '계좌 선택');
+  fillSelect($('#tx-account'), accounts, '출처 선택');
+  fillSelect($('#tx-to-account'), accounts, '출처 선택');
 }
 
 function syncTypeFields() {
   const transfer = txType() === '이체';
   $('#tx-category-label').hidden = transfer;
   $('#tx-to-label').hidden = !transfer;
-  $('#tx-account-caption').textContent = transfer ? '출금 계좌' : '계좌';
+  $('#tx-account-caption').textContent = transfer ? '출금 출처' : '출처';
   fillTxSelects();
   updateBudgetHint();
 }
@@ -405,7 +405,7 @@ $('#img-account').addEventListener('change', e => storageSet('imgAccount', Numbe
 $('#img-analyze').addEventListener('click', async () => {
   const files = [...$('#img-files').files];
   const accountId = Number($('#img-account').value);
-  if (!accountId) return toast('계좌를 선택하세요');
+  if (!accountId) return toast('출처를 선택하세요');
   if (!files.length) return toast('캡처 사진을 고르세요');
   const status = $('#img-status');
   const button = $('#img-analyze');
@@ -529,7 +529,7 @@ $('#img-save').addEventListener('click', async () => {
 // ---------------------------------------------------------------- 내역
 
 function fillFilterSelects() {
-  fillSelect($('#list-account'), state.accounts.map(a => [a.id, a.name]), '전체 계좌');
+  fillSelect($('#list-account'), state.accounts.map(a => [a.id, a.name]), '전체 출처');
   fillSelect($('#list-category'), state.categories.map(c => [c.id, `${c.name} (${c.type})`]), '전체 항목');
 }
 $('#list-account').addEventListener('change', () => renderList().catch(report));
@@ -731,7 +731,7 @@ function renderAccounts() {
     <span class="grow">${esc(a.name)} <small>${esc(a.kind)} · 시작 ${won(a.opening_balance)}</small></span>
     <button type="button" data-edit="${a.id}">수정</button>
     <button type="button" class="danger" data-del="${a.id}">삭제</button></li>`).join('')
-    || '<li class="hint">계좌를 추가하세요</li>';
+    || '<li class="hint">출처를 추가하세요</li>';
 }
 
 function renderCategories() {
@@ -786,7 +786,7 @@ function setupEditor({ prefix, path, label, items, fill, read }) {
 }
 
 setupEditor({
-  prefix: 'acc', path: '/api/accounts', label: '계좌', items: () => state.accounts,
+  prefix: 'acc', path: '/api/accounts', label: '출처', items: () => state.accounts,
   fill: a => {
     $('#acc-name').value = a.name;
     $('#acc-kind').value = a.kind;
@@ -969,7 +969,7 @@ function download(filename, text, type) {
 function showDataInfo() {
   const d = ledger?.data;
   if (!d) return;
-  $('#data-info').textContent = `저장소 ${ledger.store.repo} · 거래 ${d.transactions.length}건 · 계좌 ${d.accounts.length} · 항목 ${d.categories.length}`;
+  $('#data-info').textContent = `저장소 ${ledger.store.repo} · 거래 ${d.transactions.length}건 · 출처 ${d.accounts.length} · 항목 ${d.categories.length}`;
 }
 
 $('#export-csv').addEventListener('click', () => {

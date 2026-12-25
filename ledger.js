@@ -139,16 +139,16 @@ function normalizeTransaction(data, body) {
   if (!TX_TYPES.includes(type)) throw new ApiError(400, '구분은 수입, 지출, 이체 중 하나여야 합니다');
   const amount = parseInt_(body.amount, '금액');
   if (amount <= 0) throw new ApiError(400, '금액은 0보다 커야 합니다');
-  const accountId = resolveRef(data.accounts, body, 'account_id', 'account', '계좌');
-  if (accountId === null) throw new ApiError(400, '계좌를 선택하세요');
+  const accountId = resolveRef(data.accounts, body, 'account_id', 'account', '출처');
+  if (accountId === null) throw new ApiError(400, '출처를 선택하세요');
   const tx = {
     date: parseDate(body.date), type, amount, account_id: accountId,
     memo: String(body.memo ?? '').trim(), category_id: null, to_account_id: null,
   };
   if (type === '이체') {
-    const toId = resolveRef(data.accounts, body, 'to_account_id', 'to_account', '입금 계좌');
-    if (toId === null) throw new ApiError(400, '이체는 입금 계좌가 필요합니다');
-    if (toId === accountId) throw new ApiError(400, '출금 계좌와 입금 계좌가 같습니다');
+    const toId = resolveRef(data.accounts, body, 'to_account_id', 'to_account', '입금 출처');
+    if (toId === null) throw new ApiError(400, '이체는 입금 출처가 필요합니다');
+    if (toId === accountId) throw new ApiError(400, '출금 출처와 입금 출처가 같습니다');
     tx.to_account_id = toId;
   } else {
     const catId = resolveRef(data.categories, body, 'category_id', 'category', '항목', c => c.type === type);
@@ -218,14 +218,14 @@ function findById(list, id, label) {
 }
 
 function saveAccount(data, body, id = null) {
-  const current = id ? findById(data.accounts, id, '계좌') : { opening_balance: 0 };
+  const current = id ? findById(data.accounts, id, '출처') : { opening_balance: 0 };
   const merged = { ...current };
   for (const k of ['name', 'kind', 'opening_balance']) if (k in body) merged[k] = body[k];
   const name = String(merged.name ?? '').trim();
-  if (!name) throw new ApiError(400, '계좌 이름을 입력하세요');
+  if (!name) throw new ApiError(400, '출처 이름을 입력하세요');
   if (!ACCOUNT_KINDS.includes(merged.kind)) throw new ApiError(400, '종류는 현금, 계좌, 카드 중 하나여야 합니다');
   const opening = parseInt_(merged.opening_balance ?? 0, '시작 잔액');
-  if (data.accounts.some(a => a.name === name && a.id !== id)) throw new ApiError(409, `같은 이름의 계좌가 있습니다: ${name}`);
+  if (data.accounts.some(a => a.name === name && a.id !== id)) throw new ApiError(409, `같은 이름의 출처가 있습니다: ${name}`);
   if (id) {
     Object.assign(current, { name, kind: merged.kind, opening_balance: opening });
     return { ...current };
@@ -258,9 +258,9 @@ function saveCategory(data, body, id = null) {
 }
 
 function deleteAccount(data, id) {
-  findById(data.accounts, id, '계좌');
+  findById(data.accounts, id, '출처');
   if (data.transactions.some(t => t.account_id === id || t.to_account_id === id)) {
-    throw new ApiError(409, '거래가 있는 계좌은(는) 삭제할 수 없습니다');
+    throw new ApiError(409, '거래가 있는 출처는 삭제할 수 없습니다');
   }
   data.accounts = data.accounts.filter(a => a.id !== id);
   return { ok: true };
@@ -381,7 +381,7 @@ export function exportTransactionsCsv(data) {
     .map(t => txView(data, t))
     .map(t => [t.id, t.date, t.date.slice(0, 7), t.type, t.category || '', t.amount, t.account,
                t.to_account || '', t.memo, t.source]);
-  return toCsv(['ID', '날짜', '월', '구분', '항목', '금액', '계좌', '입금계좌', '메모', '출처'], rows);
+  return toCsv(['ID', '날짜', '월', '구분', '항목', '금액', '출처', '입금 출처', '메모', '입력'], rows);
 }
 
 export function parseCsv(text) {
@@ -425,8 +425,8 @@ function importCsv(data, body) {
   const text = body.csv;
   if (typeof text !== 'string' || !text.trim()) throw new ApiError(400, 'CSV 내용이 비어 있습니다');
   const mapping = body.mapping || {};
-  const accountId = resolveRef(data.accounts, body, 'account_id', 'account', '계좌');
-  if (accountId === null) throw new ApiError(400, '가져올 계좌를 선택하세요');
+  const accountId = resolveRef(data.accounts, body, 'account_id', 'account', '출처');
+  if (accountId === null) throw new ApiError(400, '가져올 출처를 선택하세요');
   if (!mapping.date) throw new ApiError(400, '날짜 열을 지정하세요');
   if (!mapping.amount && !(mapping.withdraw || mapping.deposit)) throw new ApiError(400, '금액 열(또는 출금/입금 열)을 지정하세요');
 
@@ -650,8 +650,8 @@ function imageKey(date, signed, accountId, balance, memo, time = '') {
 
 // OCR 결과(브라우저에서 읽은 것)를 미리보기 행으로 바꾼다. 데이터는 바꾸지 않는다.
 function previewImage(data, body) {
-  const accountId = resolveRef(data.accounts, body, 'account_id', 'account', '계좌');
-  if (accountId === null) throw new ApiError(400, '가져올 계좌를 선택하세요');
+  const accountId = resolveRef(data.accounts, body, 'account_id', 'account', '출처');
+  if (accountId === null) throw new ApiError(400, '가져올 출처를 선택하세요');
   if (!body.ocr || !Array.isArray(body.ocr.lines)) throw new ApiError(400, '사진을 읽은 결과가 없습니다');
   const keys = new Set(data.transactions.map(t => t.hash).filter(Boolean));
   const rows = parseStatement(body.ocr, body.today || todayIso());
@@ -698,8 +698,8 @@ export function suggestCategory(data, rules, type, memo) {
 
 // 미리보기에서 고른 행을 저장한다. force는 중복 표시를 사용자가 직접 체크한 행.
 function importRows(data, body) {
-  const accountId = resolveRef(data.accounts, body, 'account_id', 'account', '계좌');
-  if (accountId === null) throw new ApiError(400, '가져올 계좌를 선택하세요');
+  const accountId = resolveRef(data.accounts, body, 'account_id', 'account', '출처');
+  if (accountId === null) throw new ApiError(400, '가져올 출처를 선택하세요');
   if (!Array.isArray(body.rows) || !body.rows.length) throw new ApiError(400, '저장할 행이 없습니다');
   const keys = new Set(data.transactions.map(t => t.hash).filter(Boolean));
   let added = 0, skipped = 0;
@@ -744,9 +744,9 @@ const ROUTES = [
   ['PUT', /^\/api\/transactions\/(\d+)$/, (d, m, q, b) => updateTransaction(d, Number(m[1]), b), '거래 수정'],
   ['DELETE', /^\/api\/transactions\/(\d+)$/, (d, m) => deleteTransaction(d, Number(m[1])), '거래 삭제'],
   ['GET', /^\/api\/accounts$/, d => [...d.accounts].sort((a, b) => a.id - b.id).map(a => ({ ...a }))],
-  ['POST', /^\/api\/accounts$/, (d, m, q, b) => saveAccount(d, b), '계좌 추가'],
-  ['PUT', /^\/api\/accounts\/(\d+)$/, (d, m, q, b) => saveAccount(d, b, Number(m[1])), '계좌 수정'],
-  ['DELETE', /^\/api\/accounts\/(\d+)$/, (d, m) => deleteAccount(d, Number(m[1])), '계좌 삭제'],
+  ['POST', /^\/api\/accounts$/, (d, m, q, b) => saveAccount(d, b), '출처 추가'],
+  ['PUT', /^\/api\/accounts\/(\d+)$/, (d, m, q, b) => saveAccount(d, b, Number(m[1])), '출처 수정'],
+  ['DELETE', /^\/api\/accounts\/(\d+)$/, (d, m) => deleteAccount(d, Number(m[1])), '출처 삭제'],
   ['GET', /^\/api\/categories$/, d => [...d.categories].sort(compareCategories).map(c => ({ ...c }))],
   ['POST', /^\/api\/categories$/, (d, m, q, b) => saveCategory(d, b), '항목 추가'],
   ['PUT', /^\/api\/categories\/(\d+)$/, (d, m, q, b) => saveCategory(d, b, Number(m[1])), '항목 수정'],
