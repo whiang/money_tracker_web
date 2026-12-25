@@ -735,7 +735,7 @@ function renderAccounts() {
 }
 
 function renderCategories() {
-  const sorted = [...state.categories].sort((a, b) => b.type.localeCompare(a.type) || a.name.localeCompare(b.name));
+  const sorted = [...state.categories].sort((a, b) => a.name.localeCompare(b.name, 'ko') || a.type.localeCompare(b.type));
   $('#cat-list').innerHTML = sorted.map(c => `<li>
     <span class="grow">${esc(c.name)} <small>${esc(c.type)}</small></span>
     <button type="button" data-edit="${c.id}">수정</button>
